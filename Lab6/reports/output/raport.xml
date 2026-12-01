@@ -1,0 +1,18 @@
+<report>
+  <machines count="14"/>
+  <workOrders count="45">
+    <unfinished priority="LOW" count="1"/>
+    <unfinished priority="NORMAL" count="1"/>
+    <unfinished priority="HIGH" count="3"/>
+  </workOrders>
+  <topBreakdownMachines>
+    <machine id="M-04" breakdowns="4"/>
+    <machine id="M-05" breakdowns="3"/>
+    <machine id="M-06" breakdowns="3"/>
+  </topBreakdownMachines>
+  <slaExceededBreakdowns>
+    <exceeded priority="NORMAL" count="2"/>
+    <exceeded priority="HIGH" count="3"/>
+    <exceeded priority="CRITICAL" count="2"/>
+  </slaExceededBreakdowns>
+</report>
