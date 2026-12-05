@@ -23,7 +23,7 @@ public class CmmsConfig {
 
     @Bean
     public List<WorkOrder> workOrders() {
-        return SampleData.workOrders();
+        return new ArrayList<>(SampleData.workOrders());
     }
 
     @Bean

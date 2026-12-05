@@ -7,9 +7,9 @@ spring:
     clients:
       connect-timeout: 2s
       read-timeout: 2s
-  server:
-    port: 8180
 
+server:
+  port: 8180
 
 cmms:
   report:
