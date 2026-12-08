@@ -2,7 +2,6 @@ package pl.edu.ug.cmms.web;
 
 import java.util.List;
 
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,7 +27,8 @@ public class MachineController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Machine> one(@PathVariable("id") String id) {
-        return ResponseEntity.of(store.getMachineById(id));
+    public Machine one(@PathVariable("id") String id) {
+        return store.getMachineById(id)
+                .orElseThrow(() -> new ApiErrors.NotFoundException("machine " + id + " does not exist"));
     }
 }

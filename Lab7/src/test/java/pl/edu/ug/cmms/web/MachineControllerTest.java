@@ -66,10 +66,12 @@ class MachineControllerTest {
     }
 
     @Test
-    void missingMachineGives404() throws Exception {
+    void missingMachineGives404Problem() throws Exception {
         when(store.getMachineById("M-99")).thenReturn(Optional.empty());
 
         mvc.perform(get("/api/machines/M-99"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("machine M-99 does not exist"));
     }
 }

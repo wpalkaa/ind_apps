@@ -3,7 +3,6 @@ package pl.edu.ug.cmms.web;
 import java.net.URI;
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,6 +12,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import pl.edu.ug.cmms.domain.WorkOrder;
 import pl.edu.ug.cmms.service.CmmsStore;
 
@@ -20,10 +22,11 @@ import pl.edu.ug.cmms.service.CmmsStore;
 @RequestMapping("/api/work-orders")
 public class WorkOrderController {
 
+    @CriticalPriorityOnlyForBreakdown
     public record NewWorkOrder(
-        String machineId,
-        WorkOrder.WorkOrderType type,
-        WorkOrder.Priority priority
+        @NotBlank String machineId,
+        @NotNull WorkOrder.WorkOrderType type,
+        @NotNull WorkOrder.Priority priority
     ) {}
 
     private final CmmsStore store;
@@ -39,19 +42,19 @@ public class WorkOrderController {
     }
 
     @PostMapping
-    public ResponseEntity<WorkOrder> create(@RequestBody NewWorkOrder request) {
-        return store.createWorkOrder(request.machineId(), request.type(), request.priority())
-            .map(wo -> ResponseEntity.created(URI.create("/api/work-orders/" + wo.id())).body(wo))
-            .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<WorkOrder> create(@Valid @RequestBody NewWorkOrder request) {
+        WorkOrder created = store.createWorkOrder(request.machineId(), request.type(), request.priority())
+                .orElseThrow(() -> new ApiErrors.NotFoundException("machine " + request.machineId() + " does not exist"));
+        return ResponseEntity.created(URI.create("/api/work-orders/" + created.id())).body(created);
     }
 
     @PostMapping("/{id}/close")
-    public ResponseEntity<WorkOrder> close(@PathVariable("id") String id) {
+    public WorkOrder close(@PathVariable("id") String id) {
         CmmsStore.CloseResult result = store.closeWorkOrder(id);
         return switch (result.status()) {
-            case CLOSED -> ResponseEntity.ok(result.workOrder());
-            case NOT_FOUND -> ResponseEntity.notFound().build();
-            case CONFLICT -> ResponseEntity.status(HttpStatus.CONFLICT).build();
+            case CLOSED -> result.workOrder();
+            case NOT_FOUND -> throw new ApiErrors.NotFoundException("work order " + id + " does not exist");
+            case CONFLICT -> throw new ApiErrors.ConflictException("work order " + id + " is already closed");
         };
     }
 }

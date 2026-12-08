@@ -3,6 +3,7 @@ package pl.edu.ug.cmms.web;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -92,7 +93,90 @@ class WorkOrderControllerTest {
                         .content("""
                                 {"machineId": "M-99", "type": "BREAKDOWN", "priority": "HIGH"}
                                 """))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("machine M-99 does not exist"));
+    }
+
+    @Test
+    void invalidWorkOrderGives400ProblemWithFields() throws Exception {
+        mvc.perform(post("/api/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"machineId": ""}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errors.machineId").exists())
+                .andExpect(jsonPath("$.errors.type").exists())
+                .andExpect(jsonPath("$.errors.priority").exists());
+    }
+
+    @Test
+    void criticalPriorityIsRejectedForNonBreakdown() throws Exception {
+        mvc.perform(post("/api/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"machineId": "M-06", "type": "PREVENTIVE", "priority": "CRITICAL"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errors.priority").exists());
+    }
+
+    @Test
+    void criticalPriorityIsAllowedForBreakdown() throws Exception {
+        WorkOrder created = new WorkOrder(
+                "WO-0047",
+                "M-06",
+                WorkOrder.WorkOrderType.BREAKDOWN,
+                WorkOrder.Priority.CRITICAL,
+                WorkOrder.WorkOrderStatus.OPEN,
+                LocalDateTime.parse("2026-09-21T06:00:00"),
+                null
+        );
+        when(store.createWorkOrder(
+                "M-06",
+                WorkOrder.WorkOrderType.BREAKDOWN,
+                WorkOrder.Priority.CRITICAL
+        )).thenReturn(Optional.of(created));
+
+        mvc.perform(post("/api/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"machineId": "M-06", "type": "BREAKDOWN", "priority": "CRITICAL"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.priority").value("CRITICAL"));
+    }
+
+    @Test
+    void unknownEnumInBodyGives400Problem() throws Exception {
+        mvc.perform(post("/api/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"machineId": "M-06", "type": "UNKNOWN", "priority": "HIGH"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void malformedJsonGives400Problem() throws Exception {
+        mvc.perform(post("/api/work-orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"machineId": "M-06",
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void unknownStatusParamGives400Problem() throws Exception {
+        mvc.perform(get("/api/work-orders").param("status", "UNKNOWN"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Test
@@ -121,7 +205,9 @@ class WorkOrderControllerTest {
                 .thenReturn(new CmmsStore.CloseResult(CmmsStore.CloseStatus.CONFLICT, null));
 
         mvc.perform(post("/api/work-orders/WO-0043/close"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("work order WO-0043 is already closed"));
     }
 
     @Test
@@ -130,6 +216,8 @@ class WorkOrderControllerTest {
                 .thenReturn(new CmmsStore.CloseResult(CmmsStore.CloseStatus.NOT_FOUND, null));
 
         mvc.perform(post("/api/work-orders/WO-9999/close"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("work order WO-9999 does not exist"));
     }
 }
